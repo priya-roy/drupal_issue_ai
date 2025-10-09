@@ -11,7 +11,7 @@ st.title("🔎 Drupal 11 Issue Helper")
 col1, col2 = st.columns(2)
 with col1:
     project_name = st.selectbox("Project", [
-        "Drupal core", "Webform", "Views", "Pathauto", "Token"
+        "Drupal core", "Drupal AI Initiative", "Drupal Canvas", "AI (Artificial Intelligence)", "Editor Advanced link"
     ], index=0)
 with col2:
     status_name = st.selectbox("Status", [
@@ -21,8 +21,8 @@ with col2:
 
 # Project mapping
 PROJECT_NIDS = {
-    "Drupal core": "3060", "Webform": "141029", "Views": "2728277",
-    "Pathauto": "164393", "Token": "331070"
+    "Drupal core": "3060","Drupal AI Initiative" :"3528462", "Drupal Canvas": "2431121",
+    "AI (Artificial Intelligence)": "3346420", "Editor Advanced link": "2608400"
 }
 STATUS_CODES = {
     "Active": "1", "Needs work": "13", "Needs review": "8",

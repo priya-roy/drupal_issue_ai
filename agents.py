@@ -60,8 +60,8 @@ def classify_complexity(title, extracted_info):
 
 def estimate_time(title, complexity, extracted_info):
     """Generate AI-based time estimate."""
-    if not time_estimator:
-        return TIME_FALLBACKS.get(complexity, "1-2 days")
+    # if not time_estimator:
+    #     return TIME_FALLBACKS.get(complexity, "1-2 days")
     
     try:
         prompt = f"""Estimate development time for this Drupal issue:

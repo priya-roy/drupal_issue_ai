@@ -13,8 +13,8 @@ def scrape_drupal_issues(project_nid, status, pages=1, limit_per_page=50):
     for page in range(pages):
         params = {
             "type": "project_issue", "sort": "changed", "direction": "DESC",
-            "field_issue_version": "11.x-dev", "field_project": project_nid,
-            "field_issue_status": status, "limit": limit_per_page, "page": page
+            "field_project": project_nid,"field_issue_status": status,
+            "limit": limit_per_page, "page": page
         }
         
         for attempt in range(3):
@@ -29,7 +29,8 @@ def scrape_drupal_issues(project_nid, status, pages=1, limit_per_page=50):
                             # Build issue URL
                             nid = issue.get("nid", "")
                             project_id = issue.get("field_project", {}).get("id", "")
-                            issue_url = f"https://www.drupal.org/project/drupal/issues/{nid}" if project_id == "3060" else f"https://www.drupal.org/project/issues/{project_id}?issue={nid}"
+                            issue_url = issue.get("url", "")
+                            issue_url = f"https://www.drupal.org/project/drupal/issues/{nid}" if project_id == "3060" else f"{issue_url}"
                             
                             all_issues.append({
                                 "title": issue.get("title", "N/A"),
