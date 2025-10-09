@@ -1,6 +1,7 @@
-streamlit
-requests
-beautifulsoup4
-pandas
-langchain
-faiss-cpu
+streamlit==1.30.0
+pandas==2.1.0
+requests==2.32.0
+beautifulsoup4==4.12.2
+transformers==4.35.0
+torch==2.1.0
+sentencepiece==0.1.99

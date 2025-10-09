@@ -1,37 +1,83 @@
 import streamlit as st
+import pandas as pd
 from scraper import scrape_drupal_issues
 from agents import classify_issues
-import pandas as pd
 
-st.set_page_config(page_title="Drupal Issue AI Helper", layout="wide")
+# Setup
+st.set_page_config(page_title="Drupal 11 Issue Helper", layout="wide")
+st.title("🔎 Drupal 11 Issue Helper")
 
-st.title("🔎 Drupal Issue AI Helper")
-st.write("Click the button to fetch and analyse the latest unassigned Drupal issues.")
+# Filters
+col1, col2 = st.columns(2)
+with col1:
+    project_name = st.selectbox("Project", [
+        "Drupal core", "Webform", "Views", "Pathauto", "Token"
+    ], index=0)
+with col2:
+    status_name = st.selectbox("Status", [
+        "Active", "Needs work", "Needs review", "Fixed", 
+        "Closed (duplicate)", "Postponed", "All Statuses"
+    ], index=2)
 
-if st.button("Suggest Issues for Today"):
-    with st.spinner("Fetching issues..."):
-        issues_df = scrape_drupal_issues(pages=3, limit=20)  # Fetch multiple pages
+# Project mapping
+PROJECT_NIDS = {
+    "Drupal core": "3060", "Webform": "141029", "Views": "2728277",
+    "Pathauto": "164393", "Token": "331070"
+}
+STATUS_CODES = {
+    "Active": "1", "Needs work": "13", "Needs review": "8",
+    "Fixed": "2", "Closed (duplicate)": "3", "Postponed": "4", "All Statuses": ""
+}
 
-    if issues_df.empty:
-        st.warning("No unassigned issues found.")
-    else:
-        with st.spinner("Analysing with AI Agent..."):
-            analysed_df = classify_issues(issues_df)
-
-            # Split by complexity
-            easy_df = analysed_df[analysed_df["complexity"] == "Easy"]
-            medium_df = analysed_df[analysed_df["complexity"] == "Medium"]
-            hard_df = analysed_df[analysed_df["complexity"] == "Hard"]
-
-            # Sample issues from each complexity
-            selected_issues = pd.concat([
-                easy_df.sample(n=min(3, len(easy_df))),
-                medium_df.sample(n=min(4, len(medium_df))),
-                hard_df.sample(n=min(3, len(hard_df)))
-            ]).reset_index(drop=True)
-
-            # Shuffle the final list so they are not grouped by complexity
-            final_issues = selected_issues.sample(frac=1).reset_index(drop=True)
-
-            st.success("Here are 10 issues you can work on today (3 Easy, 4 Medium, 3 Hard):")
-            st.dataframe(final_issues, use_container_width=True)
+# Fetch button
+if st.button("🔍 Search Issues", type="primary"):
+    with st.spinner("Fetching and analyzing issues..."):
+        try:
+            issues_df = scrape_drupal_issues(
+                project_nid=PROJECT_NIDS[project_name],
+                status=STATUS_CODES[status_name],
+                pages=1,
+                limit_per_page=30
+            )
+            
+            if not issues_df.empty:
+                analysed_df = classify_issues(issues_df)
+                # Shuffle and limit to 10 issues
+                analysed_df = analysed_df.sample(frac=1).head(10)
+                analysed_df['Sr No.'] = range(1, len(analysed_df) + 1)
+                
+                # Display results
+                st.success(f"Found {len(analysed_df)} issues for {project_name}")
+                
+                # Table with required columns
+                display_df = analysed_df[[
+                    'Sr No.', 'title', 'summary', 'issue_link', 'complexity', 'time_est'
+                ]]
+                
+                st.dataframe(
+                    display_df,
+                    use_container_width=True,
+                    column_config={
+                        "Sr No.": st.column_config.NumberColumn("Sr No.", width="small"),
+                        "issue_link": st.column_config.LinkColumn("URL"),
+                        "title": st.column_config.TextColumn("Title", width="medium"),
+                        "summary": st.column_config.TextColumn("Summary", width="large"),
+                        "complexity": st.column_config.TextColumn("Complexity", width="small"),
+                        "time_est": st.column_config.TextColumn("Estimated Time", width="small")
+                    },
+                    hide_index=True
+                )
+                
+                # Download option
+                csv = analysed_df.to_csv(index=False).encode('utf-8')
+                st.download_button(
+                    "📥 Download Results", 
+                    csv, 
+                    file_name=f"drupal_issues_{project_name.lower().replace(' ', '_')}.csv", 
+                    mime="text/csv"
+                )
+            else:
+                st.warning("No unassigned issues found. Try different filters.")
+                
+        except Exception as e:
+            st.error(f"Error: {e}")
