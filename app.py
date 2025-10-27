@@ -18,8 +18,7 @@ with col1:
     ], index=0)
 with col2:
     status_name = st.selectbox("Status", [
-        "Active", "Needs work", "Needs review", "Fixed",
-        "Closed (duplicate)", "Postponed", "All Statuses"
+        "Active", "Needs work", "Needs review", "All Statuses"
     ], index=2)
 
 # Project & status mapping (unchanged)
@@ -31,8 +30,8 @@ PROJECT_NIDS = {
     "Editor Advanced link": "2608400"
 }
 STATUS_CODES = {
-    "Active": "1", "Needs work": "13", "Needs review": "8",
-    "Fixed": "2", "Closed (duplicate)": "3", "Postponed": "4", "All Statuses": ""
+    "Active": "1", "Needs work": "13", "Needs review": "8", "All Statuses": ""
+    
 }
 
 # Option: use OpenAI for selected tasks (classification & time estimation)

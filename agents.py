@@ -252,55 +252,69 @@ def openai_summary(title: str, description: str) -> str:
         return hf_summary(title, description) 
 
 def openai_steps(title: str, description: str) -> str:
-    """Generate issue-specific, Drupal-focused steps using OpenAI.
-
-    Output is normalized to lines prefixed with 'Step N:' for consistency.
+    """
+    Generate a Drupal-style git-diff patch (Step 1) and a one-line technical summary (Step 2),
+    or a hint if a confident patch cannot be produced.
     """
     prompt = (
-        "You are a Drupal Expert."
-        "Write exactly 3 short, clear steps that a Drupal developer should take to investigate and fix the following issue."
-        "Each step should be technically relevant and easy to follow."
-        "Do not repeat the issue title or restate the problem; focus only on solution-oriented actions."
-        f"Title: {clean_html_text(title)[:200]}\n\n"
-        f"Description (sanitized):\n{clean_html_text(description)[:1500]}\n\n"
-        "Output 4–6 lines, EXACTLY in this format (no extra text):\n"
-        "Step 1: ...\n"
-        "Step 2: ...\n"
-        "Step 3: ...\n"
-        "Step 4: ...\n"
-        "[Optionally Step 5/6 if truly needed]"
+        "You are a senior Drupal core contributor. Given the following issue, produce an exact, working Drupal core code fix "
+        "in git-diff format followed by a one-line summary.\n\n"
+        "REQUIREMENTS:\n"
+        "1. Output EXACTLY two parts only:\n"
+        "   Step 1: Code Diff → use ```diff fenced block``` showing valid git diff.\n"
+        "   Step 2: Technical Summary → one short human-readable line (<= 25 words).\n"
+        "2. diff must start with 'diff --git a/' and include --- and +++ lines with context.\n"
+        "3. If you cannot produce a valid diff, write:\n"
+        "   Step 1: Hint → specify file and function with a one-line actionable suggestion.\n"
+        "   Step 2: Technical Summary → one concise summary.\n"
+        "4. Do NOT repeat title or description; only show fix.\n\n"
+        f"Issue Title: {title}\n\n"
+        f"Issue Description:\n{clean_html_text(description)[:2000]}\n\n"
+        "Now produce the output."
     )
+
     try:
-        raw = _openai_chat(prompt, max_tokens=380)
-        text = (raw or "").strip()
-        if not text:
-            raise RuntimeError("empty OpenAI steps response")
+        raw = _openai_chat(prompt, max_tokens=700)
+        if not raw:
+            raise RuntimeError("Empty OpenAI response")
 
-        # Normalise to 'Step N:' format and ensure 4-6 steps
-        lines = [l.strip() for l in text.splitlines() if l.strip()]
-        # If model returned a single paragraph, split by common delimiters
-        if len(lines) <= 2:
-            lines = re.split(r"(?:\n|\r|\r\n|\d+\.|- |• )", text)
-            lines = [l.strip() for l in lines if l.strip()]
+        cleaned = raw.strip()
 
-        normalised = []
-        for idx, line in enumerate(lines, start=1):
-            # remove any leading numbering/bullets
-            clean = re.sub(r"^(Step\s*\d+\s*:\s*|\d+\s*\.|-\s*|•\s*)", "", line, flags=re.IGNORECASE).strip()
-            normalised.append(f"Step {idx}: {clean}")
-            if idx >= 6:
-                break
+        # Detect valid diff blocks flexibly
+        diff_match = re.search(r"(```diff[\s\S]+?```|diff --git[\s\S]+?@@[\s\S]+)", cleaned)
+        if diff_match:
+            diff_block = diff_match.group(1)
+            # Try to extract Step 2 if present
+            summary_match = re.search(r"Step 2:[^\n]*\n(.*)", cleaned)
+            summary = summary_match.group(1).strip() if summary_match else "Technical Summary: Code fix for described issue."
 
-        # Ensure at least 4 steps; if fewer, pad with useful verification endings
-        while len(normalised) < 4:
-            normalised.append(
-                f"Step {len(normalised)+1}: Add/adjust PHPUnit tests, run \"phpunit\" and manually verify in UI"
-            )
+            return f"Step 1: Code Diff\n{diff_block}\n\nStep 2: Technical Summary\n{summary}"
 
-        return "\n".join(normalised[:6]).strip()
+        # Detect “Step 1: Hint”
+        if "Step 1: Hint" in cleaned:
+            return cleaned
+
+        # Fallback: no diff found
+        file_hint = (
+            "Step 1: Hint\n"
+            "File likely: core/modules/system/src/Controller or related service. "
+            "Review where the behaviour originates and apply targeted fix.\n\n"
+            "Step 2: Technical Summary\n"
+            "No diff returned; investigate related function and apply patch manually."
+        )
+        return file_hint
+
     except Exception as e:
-        logger.warning(f"OpenAI steps failed: {e}")
-        return hf_steps(title, description)
+        logger.warning(f"OpenAI steps failed or parsing error: {e}")
+        hint = hf_steps(title, description)
+        return (
+            "Step 1: Hint\n"
+            f"{hint.splitlines()[0]}\n\n"
+            "Step 2: Technical Summary\n"
+            "HF fallback provided; review and implement. "
+            "git add <file>; git commit -m 'Fix: <short>'; git push"
+        )
+
 
 # ---------- Per-issue Analysis ----------
 def _analyse_issue_record(issue: Dict[str, Any], use_openai: bool) -> Dict[str, Any]:
